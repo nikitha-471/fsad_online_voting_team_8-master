@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: voting-mongodb
+    environment:
+      MONGO_INITDB_DATABASE: voting_system
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - voting-net
+
+  backend:
+    build: ./backend
+    container_name: voting-backend
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/voting_system
+      APP_JWT_SECRET: ${JWT_SECRET:-votingSystemSecretKeyThatIsAtLeast256BitsLongForHS256Algorithm2024SecureKey!}
+      APP_JWT_EXPIRATION: 86400000
+      APP_CORS_ALLOWED_ORIGINS: http://localhost,http://localhost:80
+    ports:
+      - "8080:8080"
+    networks:
+      - voting-net
+
+  frontend:
+    build: ./frontend
+    container_name: voting-frontend
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+    networks:
+      - voting-net
+
+volumes:
+  mongo_data:
+
+networks:
+  voting-net:
+    driver: bridge
